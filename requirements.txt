@@ -13,3 +13,6 @@ dashscope>=1.20
 # 数据库
 SQLAlchemy>=2.0
 PyMySQL>=1.1
+
+# 报告导出 PDF
+reportlab>=4.0
