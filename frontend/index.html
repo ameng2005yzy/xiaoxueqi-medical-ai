@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>医学影像报告生成助手 · 本地演示</title>
+<style>
+  :root { --ink:#1e3a5f; --ink2:#2b4f7a; --line:#b0c4de; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: linear-gradient(180deg,#eff5fb,#f7fafd 40%,#f0f4f8);
+         display:flex; justify-content:center; padding:36px 18px; margin:0; color:#21384f; }
+  .card { background:#fff; max-width:780px; width:100%; padding:32px 30px 28px;
+          border-radius:18px; box-shadow:0 14px 40px rgba(20,50,90,.12); }
+  h1 { text-align:center; margin:0 0 6px; font-size:26px; letter-spacing:.5px; }
+  .sub { text-align:center; color:#5d7b96; font-size:14px; margin:0 0 22px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .row > * { flex:1; min-width:180px; }
+  label { display:block; font-size:12px; color:#5d7b96; margin-bottom:6px; }
+  input[type="text"], input[type="url"] { width:100%; padding:10px 12px; border:1px solid #d6e2ef;
+          border-radius:10px; font-size:14px; outline:none; }
+  input[type="text"]:focus, input[type="url"]:focus { border-color:var(--ink); }
+  .upload-area { border:2px dashed var(--line); border-radius:14px; padding:28px; text-align:center;
+          background:#fafcff; margin:8px 0 16px; cursor:pointer; transition:.2s; }
+  .upload-area:hover { background:#eaf2fe; border-color:var(--ink); }
+  .upload-area input { display:none; }
+  #preview { max-width:100%; max-height:280px; margin:6px auto 3px; border-radius:10px; display:none; }
+  button { background:var(--ink); color:#fff; border:0; padding:12px 28px; font-size:16px;
+           border-radius:30px; cursor:pointer; width:100%; font-weight:600; transition:.2s; }
+  button:hover:not(:disabled) { background:var(--ink2); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .loader { width:34px; height:34px; border:4px solid #e6eef8; border-top-color:var(--ink);
+            border-radius:50%; margin:16px auto; animation:spin 1s linear infinite; display:none; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .status { text-align:center; color:#5d7b96; font-size:13px; margin:8px 0 0; min-height:20px; }
+  #result { margin-top:18px; background:#f6faff; border-radius:12px; padding:18px;
+            border-left:5px solid var(--ink); white-space:pre-wrap; font-size:14px;
+            line-height:1.65; display:none; }
+  .tip { margin-top:16px; font-size:12px; color:#7d94ab; text-align:center; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🩻 医学影像报告生成</h1>
+  <p class="sub">上传一张医学影像，多 Agent 协作自动生成结构化报告</p>
+
+  <div class="row">
+    <div>
+      <label>后端地址</label>
+      <input type="url" id="apiBase" placeholder="http://127.0.0.1:8000" />
+    </div>
+    <div>
+      <label>病历号</label>
+      <input type="text" id="patientId" placeholder="示例：P20260001" value="P20260001" />
+    </div>
+  </div>
+
+  <div class="upload-area" id="uploadBox">
+    <p style="margin:0">📤 点击上传 或 拖拽影像至此</p>
+    <input type="file" id="fileInput" accept="image/*" />
+  </div>
+
+  <img id="preview" alt="影像预览" />
+  <div class="loader" id="loader"></div>
+  <div class="status" id="statusText"></div>
+  <button id="generateBtn" disabled style="margin-top:12px">请先上传影像</button>
+  <div id="result"></div>
+
+  <p class="tip">启动后端：<code>uvicorn api:api --port 8000 --reload</code>　|　接口文档：<code>/docs</code><br/>
+  生成的报告仅供教学演示，不能用于临床诊断。</p>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const apiBaseInput = $('apiBase');
+  const patientIdInput = $('patientId');
+  const fileInput = $('fileInput');
+  const uploadBox = $('uploadBox');
+  const preview = $('preview');
+  const generateBtn = $('generateBtn');
+  const resultDiv = $('result');
+  const loader = $('loader');
+  const statusText = $('statusText');
+
+  apiBaseInput.value = localStorage.getItem('apiBase') || 'http://127.0.0.1:8000';
+  let selectedFile = null;
+
+  uploadBox.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = (ev) => { preview.src = ev.target.result; preview.style.display = 'block'; };
+    reader.readAsDataURL(file);
+    generateBtn.textContent = '🚀 生成报告';
+    generateBtn.disabled = false;
+    statusText.textContent = `已选择：${file.name}`;
+  });
+
+  ['dragover', 'dragleave', 'drop'].forEach((type) => {
+    uploadBox.addEventListener(type, (e) => {
+      e.preventDefault();
+      uploadBox.style.borderColor = type === 'dragover' ? '#1e3a5f' : '#b0c4de';
+      if (type === 'drop' && e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        fileInput.dispatchEvent(new Event('change'));
+      }
+    });
+  });
+
+  generateBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    const base = (apiBaseInput.value || 'http://127.0.0.1:8000').replace(/\/$/, '');
+    localStorage.setItem('apiBase', base);
+
+    const patientId = patientIdInput.value.trim();
+    if (!patientId) { statusText.textContent = '⚠️ 请填写病历号'; return; }
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    formData.append('patient_id', patientId);
+
+    resultDiv.style.display = 'none';
+    loader.style.display = 'block';
+    generateBtn.disabled = true;
+    statusText.textContent = '⏳ Agent 正在分析影像，通常需要 10~30 秒...';
+
+    try {
+      const response = await fetch(`${base}/generate_report`, { method: 'POST', body: formData });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.ok && data.status === 'success') {
+        const report = [data.findings ? `【影像所见】\n${data.findings}` : '',
+                        data.diagnosis ? `【诊断意见】\n${data.diagnosis}` : ''].filter(Boolean).join('\n\n');
+        resultDiv.textContent = report || data.report || '报告内容为空';
+        statusText.textContent = '✅ 报告生成完成';
+      } else {
+        resultDiv.textContent = `❌ 生成失败：${data.detail || response.status}`;
+        statusText.textContent = '⚠️ 生成失败';
+      }
+      resultDiv.style.display = 'block';
+    } catch (err) {
+      resultDiv.textContent = `❌ 请求失败：${err.message}\n请确认后端已启动，且地址为 http://127.0.0.1:8000`;
+      resultDiv.style.display = 'block';
+      statusText.textContent = '⚠️ 网络错误';
+    } finally {
+      loader.style.display = 'none';
+      generateBtn.disabled = false;
+      generateBtn.textContent = '🔄 重新生成';
+    }
+  });
+</script>
+</body>
+</html>
