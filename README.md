@@ -2,6 +2,8 @@
 
 > 小学期课程项目 · 基于 LangGraph 多 Agent 协作 + 通义千问 Qwen-VL 多模态大模型的医学影像结构化报告生成演示系统。
 
+🔗 **在线演示页：** <https://ameng2005yzy.github.io/xiaoxueqi-medical-ai/>
+
 ⚠️ **本项目仅用于教学与技术演示，输出结果不构成任何医疗诊断意见，禁止用于临床。**
 
 ---
