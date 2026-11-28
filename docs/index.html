@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 医学影像报告生成系统</title>
+<meta name="description" content="基于 LangGraph 多 Agent 与 Qwen-VL 的医学影像结构化报告生成系统（课程演示项目）" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+         color:#21384f; background:#f4f8fc; line-height:1.65; }
+  a { color:#1e5f8f; }
+  .wrap { max-width:960px; margin:0 auto; padding:0 20px; }
+  header { background:radial-gradient(1200px 400px at 50% -10%,#dbeaf9,#f4f8fc);
+           padding:64px 0 48px; text-align:center; border-bottom:1px solid #e4edf6; }
+  .badge { display:inline-block; font-size:12px; color:#1e5f8f; background:#e4f0fa;
+           border:1px solid #c7e0f3; padding:4px 12px; border-radius:999px; margin-bottom:14px; }
+  h1 { font-size:34px; margin:0 0 12px; letter-spacing:.5px; }
+  .lead { color:#5d7b96; max-width:620px; margin:0 auto 18px; font-size:15px; }
+  .warn { display:inline-block; font-size:12.5px; color:#8a5a1a; background:#fff6e6;
+          border:1px solid #f3ddb3; border-radius:10px; padding:8px 14px; }
+  .btns { margin-top:22px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .btn { text-decoration:none; padding:11px 24px; border-radius:999px; font-size:14px; font-weight:600;
+         background:#1e3a5f; color:#fff; transition:.2s; }
+  .btn:hover { background:#2b4f7a; }
+  .btn.ghost { background:#fff; color:#1e3a5f; border:1px solid #cfe0ef; }
+  section { padding:48px 0; }
+  h2 { font-size:21px; margin:0 0 22px; }
+  h2::before { content:""; display:inline-block; width:4px; height:16px; background:#1e5f8f;
+               border-radius:2px; margin-right:10px; vertical-align:-2px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+  .tile { background:#fff; border:1px solid #e4edf6; border-radius:14px; padding:20px; }
+  .tile h3 { margin:0 0 8px; font-size:15px; }
+  .tile p { margin:0; font-size:13.5px; color:#5d7b96; }
+  .flow { display:flex; align-items:stretch; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .node { flex:1 1 150px; background:#fff; border:1px solid #dce8f4; border-radius:12px;
+          padding:16px 14px; text-align:center; font-size:13.5px; }
+  .node strong { display:block; font-size:14px; margin-bottom:4px; }
+  .node span { color:#7d94ab; font-size:12px; }
+  .arrow { align-self:center; color:#a9c0d6; font-size:18px; }
+  .demo { background:#fff; border:1px solid #e4edf6; border-radius:16px; padding:24px; }
+  .demo .box { border:2px dashed #c3d6e8; border-radius:12px; padding:26px; text-align:center;
+               color:#6b869e; background:#fbfdff; font-size:14px; }
+  code, pre { font-family:ui-monospace,Consolas,monospace; }
+  pre { background:#0f2233; color:#d6e6f4; padding:16px 18px; border-radius:12px; overflow:auto;
+        font-size:13px; line-height:1.7; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; background:#fff; border-radius:12px; overflow:hidden; }
+  th, td { border-bottom:1px solid #e9f0f7; padding:11px 14px; text-align:left; }
+  th { background:#f2f8fd; font-weight:600; }
+  footer { padding:36px 0 48px; text-align:center; color:#7d94ab; font-size:12.5px;
+           border-top:1px solid #e4edf6; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="badge">LangGraph · Qwen-VL · FastAPI</div>
+    <h1>AI 医学影像报告生成系统</h1>
+    <p class="lead">多 Agent 协作读取影像、生成结构化「影像所见 / 诊断意见」，并经过质控复核后输出报告。</p>
+    <div class="warn">教学演示项目，生成内容不构成医疗诊断建议，禁止用于临床</div>
+    <div class="btns">
+      <a class="btn" id="repoLink" href="https://github.com/ameng2005yzy/xiaoxueqi-medical-ai">查看源码仓库</a>
+      <a class="btn ghost" href="#quickstart">快速开始</a>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>核心能力</h2>
+    <div class="grid">
+      <div class="tile"><h3>多 Agent 工作流</h3><p>影像员 → 调度员 → 诊断官 → 报告员 → 质控员，条件边实现质控退回重写。</p></div>
+      <div class="tile"><h3>多模态理解</h3><p>基于通义千问 Qwen-VL 分析影像，按放射科术语输出结构化结论。</p></div>
+      <div class="tile"><h3>完整业务闭环</h3><p>患者 / 医生双角色、报告历史、审核流转、导出与检索接口齐备。</p></div>
+      <div class="tile"><h3>开箱即用</h3><p>默认 SQLite 与单文件前端，无需构建工具即可本地跑通全流程。</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="background:#fff;border-top:1px solid #e4edf6;border-bottom:1px solid #e4edf6;">
+  <div class="wrap">
+    <h2>处理流程</h2>
+    <div class="flow">
+      <div class="node"><strong>Agent 1</strong><span>影像读取与编码</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><strong>Agent 2</strong><span>流程调度</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><strong>Agent 3</strong><span>Qwen-VL 诊断</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><strong>Agent 4</strong><span>报告撰写</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><strong>Agent 5</strong><span>质控复核</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="quickstart">
+  <div class="wrap">
+    <h2>本地运行</h2>
+    <pre>python -m venv .venv
+.venv\Scripts\activate          # macOS / Linux: source .venv/bin/activate
+pip install -r requirements.txt
+set DASHSCOPE_API_KEY=sk-xxxxxx # PowerShell: $env:DASHSCOPE_API_KEY="sk-xxxxxx"
+uvicorn api:api --port 8000 --reload</pre>
+    <p style="font-size:13.5px;color:#5d7b96;">启动后打开仓库中的 <code>frontend/index.html</code>，填写病历号并上传影像即可生成报告；接口文档访问 <code>http://127.0.0.1:8000/docs</code>。</p>
+  </div>
+</section>
+
+<section style="background:#fff;border-top:1px solid #e4edf6;">
+  <div class="wrap">
+    <h2>主要接口</h2>
+    <table>
+      <thead><tr><th>方法</th><th>路径</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>POST</td><td><code>/api/login</code></td><td>登录并返回 token</td></tr>
+        <tr><td>POST</td><td><code>/api/generate</code></td><td>Base64 影像 + 病历号生成报告</td></tr>
+        <tr><td>POST</td><td><code>/generate_report</code></td><td>表单上传影像生成报告</td></tr>
+        <tr><td>GET</td><td><code>/api/history</code></td><td>患者查看已审核报告</td></tr>
+        <tr><td>GET</td><td><code>/api/search</code></td><td>按病历号 / 姓名 / DICOM 检索</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>界面预览</h2>
+    <div class="demo">
+      <div class="box">🩻 上传影像 → 填写病历号 → 生成报告<br/>
+        <span style="font-size:12.5px;color:#8ba2b8;">该页面为静态预览。实际生成需在本地启动后端并打开 frontend/index.html（HTTPS 页面无法直接请求 http://127.0.0.1）</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    © 2026 · 小学期课程项目 · 仅用于学习与技术演示
+  </div>
+</footer>
+<script>
+  // 自动适配仓库链接（Pages 域名下取当前 repo）
+  (function () {
+    const host = location.hostname;
+    if (host.endsWith('github.io')) {
+      const user = host.split('.')[0];
+      const repo = location.pathname.split('/').filter(Boolean)[0];
+      if (user && repo) document.getElementById('repoLink').href = `https://github.com/${user}/${repo}`;
+    }
+  })();
+</script>
+</body>
+</html>
